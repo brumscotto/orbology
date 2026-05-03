@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4ecd8">
+<title>Orbology</title>
+<style>
+  :root {
+    --bg: #f4ecd8;
+    --ink: #2b2422;
+    --ink-soft: #6b5d54;
+    --tube: rgba(43, 36, 34, 0.08);
+    --tube-rim: rgba(43, 36, 34, 0.18);
+    --shadow: rgba(43, 36, 34, 0.12);
+    --accent: #c8553d;
+
+    --c0: #c8202e;  /* crimson */
+    --c1: #e8a317;  /* gold */
+    --c2: #1d3a6e;  /* navy */
+    --c3: #f0dca8;  /* cream */
+    --c4: #cf3b8e;  /* magenta */
+    --c5: #1a5c3a;  /* forest */
+    --c6: #7ec0d4;  /* sky */
+    --c7: #7a2e0c;  /* rust */
+    --c8: #a8c098;  /* sage */
+    --c9: #4a1f5e;  /* plum */
+
+    --orb-size: 38px;
+    --tube-w: 52px;
+    --tube-h: 200px;
+    --slot-h: 41px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Iowan Old Style', 'Palatino Linotype', 'Palatino', 'Georgia', serif;
+    user-select: none;
+    -webkit-user-select: none;
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(217, 110, 90, 0.08), transparent 40%),
+      radial-gradient(circle at 80% 90%, rgba(91, 138, 114, 0.07), transparent 45%);
+  }
+
+  #app {
+    position: fixed;
+    inset: 0;
+    inset: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    padding: 18px 22px 8px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand {
+    font-weight: 400;
+    font-style: italic;
+    font-size: 22px;
+    letter-spacing: -0.01em;
+  }
+  .brand .dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    margin-left: 2px;
+    vertical-align: middle;
+    transform: translateY(-2px);
+  }
+
+  .stats {
+    display: flex;
+    gap: 18px;
+    font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .stats span b {
+    font-weight: 500;
+    color: var(--ink);
+    font-size: 14px;
+    margin-left: 4px;
+    font-family: 'Iowan Old Style', 'Palatino', serif;
+  }
+
+  #board {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px 18px;
+    padding: 12px 16px 16px;
+    align-content: center;
+  }
+
+  .tube {
+    width: var(--tube-w);
+    height: var(--tube-h);
+    background:
+      linear-gradient(180deg,
+        rgba(255,255,255,0.5) 0%,
+        rgba(255,255,255,0.15) 12%,
+        rgba(255,255,255,0.05) 100%),
+      var(--tube);
+    border: 1.5px solid var(--tube-rim);
+    border-radius: 4px 4px 26px 26px;
+    position: relative;
+    cursor: pointer;
+    box-shadow:
+      inset 1px 0 0 rgba(255,255,255,0.4),
+      inset -1px 0 0 rgba(43,36,34,0.05),
+      0 6px 14px -4px var(--shadow);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .tube::before {
+    content: '';
+    position: absolute;
+    left: 6px; top: 8px; bottom: 12px;
+    width: 4px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0));
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  .tube::after {
+    content: '';
+    position: absolute;
+    top: -3px; left: -2px; right: -2px;
+    height: 6px;
+    background: linear-gradient(180deg, rgba(43,36,34,0.12), rgba(43,36,34,0.04));
+    border-radius: 3px;
+    border: 1.5px solid var(--tube-rim);
+    border-bottom: none;
+    pointer-events: none;
+  }
+
+  .tube.selected { transform: translateY(-12px); }
+  .tube.shake    { animation: shake 0.32s; }
+  .tube.solved   { animation: solvedPulse 0.7s ease; }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+  }
+  @keyframes solvedPulse {
+    0% { transform: translateY(0) scale(1); }
+    30% { transform: translateY(-6px) scale(1.04); }
+    100% { transform: translateY(0) scale(1); }
+  }
+
+  .orb {
+    position: absolute;
+    left: 50%;
+    width: var(--orb-size);
+    height: var(--orb-size);
+    border-radius: 50%;
+    background: var(--orb-color);
+    bottom: calc(8px + var(--slot, 0) * var(--slot-h));
+    transform: translateX(-50%);
+    transition: bottom 0.42s cubic-bezier(0.5, 1.6, 0.5, 1),
+                transform 0.42s cubic-bezier(0.5, 1.6, 0.5, 1);
+    box-shadow:
+      inset -3px -4px 8px rgba(0,0,0,0.22),
+      inset 3px 3px 6px rgba(255,255,255,0.30),
+      0 1px 2px rgba(0,0,0,0.15),
+      0 0 0 1px rgba(43, 36, 34, 0.08);
+    pointer-events: none;
+    will-change: transform, bottom;
+  }
+  .orb::before {
+    content: '';
+    position: absolute;
+    top: 6px; left: 8px;
+    width: 11px; height: 8px;
+    background: rgba(255,255,255,0.45);
+    border-radius: 50%;
+    filter: blur(1px);
+  }
+  .orb.lifted {
+    transform: translateX(-50%) translateY(-32px);
+    animation: bob 1.6s ease-in-out 0.32s infinite;
+    z-index: 5;
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateX(-50%) translateY(-32px) rotate(-1.5deg); }
+    50%      { transform: translateX(-50%) translateY(-37px) rotate(1.5deg); }
+  }
+  /* Squash on landing */
+  .orb.landing {
+    animation: land 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes land {
+    0%   { transform: translateX(-50%) scaleY(1) scaleX(1); }
+    35%  { transform: translateX(-50%) scaleY(0.78) scaleX(1.18); }
+    65%  { transform: translateX(-50%) scaleY(1.08) scaleX(0.94); }
+    100% { transform: translateX(-50%) scaleY(1) scaleX(1); }
+  }
+  /* Wiggle for newly-solved tube orbs */
+  .orb.cheer {
+    animation: cheer 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes cheer {
+    0%   { transform: translateX(-50%) translateY(0) scale(1); }
+    40%  { transform: translateX(-50%) translateY(-6px) scale(1.12); }
+    100% { transform: translateX(-50%) translateY(0) scale(1); }
+  }
+
+  /* A small flash that pulses when a tube becomes solved */
+  .tube .glow {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(circle at 50% 60%, rgba(200, 85, 61, 0.35), transparent 70%);
+  }
+  .tube.solved-flash .glow {
+    animation: glowPulse 0.9s ease-out;
+  }
+  @keyframes glowPulse {
+    0%   { opacity: 0; transform: scale(0.85); }
+    30%  { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.15); }
+  }
+
+  .check {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%) scale(0);
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--bg);
+    font-size: 12px;
+    pointer-events: none;
+    box-shadow: 0 2px 6px rgba(200, 85, 61, 0.4);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .check.show { transform: translateX(-50%) scale(1); }
+
+  footer {
+    padding: 10px 22px max(18px, env(safe-area-inset-bottom)) 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .btn {
+    background: transparent;
+    border: 1.5px solid var(--tube-rim);
+    color: var(--ink);
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.15s ease, background 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn.primary {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  /* Long-press fill on reset button */
+  #resetBtn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.05s linear;
+    z-index: 0;
+    border-radius: inherit;
+  }
+  #resetBtn.pressing::before {
+    transform: scaleX(1);
+    transition: transform 0.9s linear;
+  }
+  #resetBtn.armed::before {
+    transform: scaleX(1);
+    background: var(--accent);
+    animation: armedPulse 0.8s ease-in-out infinite;
+  }
+  @keyframes armedPulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.75; }
+  }
+  #resetBtn { z-index: 0; }
+  #resetBtn > * { position: relative; z-index: 1; }
+  #resetBtn { color: var(--ink); transition: color 0.3s ease; }
+  #resetBtn.pressing { color: var(--bg); transition: color 0.4s ease 0.4s; }
+  #resetBtn.armed    { color: var(--bg); border-color: var(--accent); }
+
+  #overlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(244, 236, 216, 0.92);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    z-index: 100;
+  }
+  #overlay.show { display: flex; }
+  .panel {
+    text-align: center;
+    padding: 36px 32px;
+    max-width: 320px;
+  }
+  .panel .eyebrow {
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 14px;
+  }
+  .panel h1 {
+    font-weight: 400;
+    font-size: 56px;
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+    font-style: italic;
+  }
+  .panel h1 em {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .panel p {
+    font-size: 16px;
+    color: var(--ink-soft);
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+
+  #intro {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    background: var(--bg);
+    z-index: 200;
+    padding: 32px;
+    text-align: center;
+    transition: opacity 0.4s ease;
+  }
+  #intro.hide { opacity: 0; pointer-events: none; }
+
+  #intro .title {
+    font-weight: 400;
+    font-style: italic;
+    font-size: 64px;
+    letter-spacing: -0.03em;
+    line-height: 0.9;
+    margin-bottom: 12px;
+  }
+  #intro .title em {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  #intro .sub {
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 36px;
+  }
+  #intro .how {
+    font-size: 15px;
+    color: var(--ink-soft);
+    line-height: 1.7;
+    max-width: 280px;
+    margin-bottom: 36px;
+  }
+  #intro .how b { color: var(--ink); font-weight: 500; }
+
+  .deco-orbs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+  .deco-orbs .deco {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow:
+      inset -2px -3px 6px rgba(0,0,0,0.18),
+      inset 2px 2px 4px rgba(255,255,255,0.25);
+    animation: floatOrb 3s ease-in-out infinite;
+  }
+  .deco-orbs .deco:nth-child(1) { animation-delay: 0s; }
+  .deco-orbs .deco:nth-child(2) { animation-delay: 0.4s; }
+  .deco-orbs .deco:nth-child(3) { animation-delay: 0.8s; }
+  .deco-orbs .deco:nth-child(4) { animation-delay: 1.2s; }
+  .deco-orbs .deco:nth-child(5) { animation-delay: 1.6s; }
+  @keyframes floatOrb {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .particle {
+    position: fixed;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 50;
+    animation: particleFly 0.9s ease-out forwards;
+  }
+  @keyframes particleFly {
+    0% { opacity: 1; transform: translate(0, 0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); }
+  }
+
+  @media (max-height: 700px) {
+    :root { --tube-h: 175px; --tube-w: 46px; --orb-size: 32px; --slot-h: 35px; }
+  }
+  @media (max-height: 600px) {
+    :root { --tube-h: 150px; --tube-w: 42px; --orb-size: 28px; --slot-h: 31px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="intro">
+  <div class="deco-orbs">
+    <div class="deco" style="--c: var(--c0)"></div>
+    <div class="deco" style="--c: var(--c2)"></div>
+    <div class="deco" style="--c: var(--c1)"></div>
+    <div class="deco" style="--c: var(--c3)"></div>
+    <div class="deco" style="--c: var(--c4)"></div>
+  </div>
+  <div class="title"><em>Orb</em>ology</div>
+  <div class="sub">— a study in sorting —</div>
+  <div class="how">
+    Tap a tube to lift its top orb.<br>
+    Tap another to set it down.<br>
+    Drop only on empty or matching color.<br>
+    <b>Sort each tube to one color.</b>
+    <br><br>
+    <span style="opacity: 0.7; font-size: 13px;">Hold Reset to restart from level 1.</span>
+  </div>
+  <button class="btn primary" id="startBtn">Begin</button>
+</div>
+
+<div id="app">
+  <header>
+    <div class="brand">Orbology<span class="dot"></span></div>
+    <div class="stats">
+      <span>Lvl<b id="lvlNum">1</b></span>
+      <span>Moves<b id="moveCount">0</b></span>
+    </div>
+  </header>
+  <div id="board"></div>
+  <footer>
+    <button class="btn" id="undoBtn">↶ Undo</button>
+    <button class="btn" id="resetBtn"><span>Reset</span></button>
+  </footer>
+</div>
+
+<div id="overlay">
+  <div class="panel">
+    <div class="eyebrow">Level Complete</div>
+    <h1>so<em> sorted</em></h1>
+    <p>A quiet satisfaction settles in.</p>
+    <button class="btn primary" id="nextBtn">Next Level →</button>
+  </div>
+</div>
+
+<script>
+(function() {
+'use strict';
+
+window.addEventListener('error', function(e) {
+  if (e) { try { e.preventDefault(); } catch(_){} }
+  return true;
+}, true);
+window.addEventListener('unhandledrejection', function(e) {
+  if (e) { try { e.preventDefault(); } catch(_){} }
+});
+
+var audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    } catch(_) { audioCtx = null; }
+  }
+  try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch(_){}
+}
+function tone(freq, dur, type, vol) {
+  if (!audioCtx) return;
+  dur = dur || 0.12; type = type || 'sine'; vol = vol || 0.08;
+  try {
+    var o = audioCtx.createOscillator();
+    var g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    g.gain.setValueAtTime(0, audioCtx.currentTime);
+    g.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime + dur);
+  } catch(_){}
+}
+function soundLift()   { tone(587, 0.10, 'sine', 0.05); tone(880, 0.08, 'sine', 0.03); }
+function soundDrop(step) {
+  step = step || 0;
+  var base = 392 + step * 50;
+  tone(base, 0.15, 'sine', 0.08);
+  tone(base * 0.75, 0.18, 'sine', 0.05);
+  setTimeout(function(){ tone(base * 0.5, 0.12, 'sine', 0.04); }, 50);
+}
+function soundError()  { tone(180, 0.18, 'triangle', 0.05); }
+function soundSolved() { [523,659,784,1047].forEach(function(f, i){ setTimeout(function(){ tone(f,0.20,'sine',0.07); tone(f*2,0.12,'sine',0.02); }, i*70); }); }
+function soundWin()    { [523,659,784,1047,1319].forEach(function(f, i){ setTimeout(function(){ tone(f,0.25,'triangle',0.08); tone(f/2,0.20,'sine',0.04); }, i*100); }); }
+
+function vibrate(ms) {
+  try { if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(ms); } catch(_){}
+}
+
+var SLOT_CAP = 4;
+var COLORS = ['c0','c1','c2','c3','c4','c5','c6','c7','c8','c9'];
+
+function getLevelConfig(lvl) {
+  var n = Math.min(3 + (lvl - 1), 10);
+  return { colors: n, empty: 2 };
+}
+
+var state = {
+  level: 1,
+  tubes: [],
+  selected: -1,
+  moves: 0,
+  history: [],
+  busy: false,
+};
+
+function shuffle(a) {
+  a = a.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i+1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function generateLevel(lvl) {
+  var cfg = getLevelConfig(lvl);
+  var colors = COLORS.slice(0, cfg.colors);
+  for (var attempt = 0; attempt < 30; attempt++) {
+    var pool = [];
+    colors.forEach(function(c) { for (var i = 0; i < SLOT_CAP; i++) pool.push(c); });
+    var sh = shuffle(pool);
+    var tubes = [];
+    for (var i = 0; i < colors.length; i++) tubes.push(sh.slice(i*SLOT_CAP, (i+1)*SLOT_CAP));
+    for (var k = 0; k < cfg.empty; k++) tubes.push([]);
+    if (!isAllSolved(tubes) && countSolvedTubes(tubes) < colors.length - 1) return tubes;
+  }
+  var pool2 = [];
+  colors.forEach(function(c) { for (var i = 0; i < SLOT_CAP; i++) pool2.push(c); });
+  var sh2 = shuffle(pool2);
+  var tubes2 = [];
+  for (var i = 0; i < colors.length; i++) tubes2.push(sh2.slice(i*SLOT_CAP, (i+1)*SLOT_CAP));
+  for (var k = 0; k < cfg.empty; k++) tubes2.push([]);
+  return tubes2;
+}
+
+function isTubeSolved(t) {
+  if (t.length !== SLOT_CAP) return false;
+  for (var i = 1; i < t.length; i++) if (t[i] !== t[0]) return false;
+  return true;
+}
+function countSolvedTubes(ts) { return ts.filter(isTubeSolved).length; }
+function isAllSolved(ts) {
+  for (var i = 0; i < ts.length; i++) {
+    if (ts[i].length !== 0 && !isTubeSolved(ts[i])) return false;
+  }
+  return true;
+}
+
+var board = document.getElementById('board');
+var lvlNumEl = document.getElementById('lvlNum');
+var moveCountEl = document.getElementById('moveCount');
+
+// per-tube refs: { el, orbs: [{el, color, slot}], check }
+var tubeRefs = [];
+
+function buildBoard() {
+  board.innerHTML = '';
+  tubeRefs = [];
+  for (var i = 0; i < state.tubes.length; i++) {
+    var tubeEl = document.createElement('div');
+    tubeEl.className = 'tube';
+    tubeEl.dataset.idx = i;
+    tubeEl.addEventListener('click', onTubeClick);
+    tubeEl.addEventListener('touchstart', function(){}, { passive: true });
+
+    var ref = { el: tubeEl, orbs: [], check: null };
+
+    // glow for solved-flash effect
+    var glow = document.createElement('div');
+    glow.className = 'glow';
+    tubeEl.appendChild(glow);
+    ref.glow = glow;
+
+    var tube = state.tubes[i];
+    for (var s = 0; s < tube.length; s++) {
+      var orb = document.createElement('div');
+      orb.className = 'orb';
+      orb.style.setProperty('--orb-color', 'var(--' + tube[s] + ')');
+      orb.style.setProperty('--slot', s);
+      tubeEl.appendChild(orb);
+      ref.orbs.push({ el: orb, color: tube[s], slot: s });
+    }
+    var check = document.createElement('div');
+    check.className = 'check';
+    check.textContent = '✓';
+    tubeEl.appendChild(check);
+    ref.check = check;
+
+    board.appendChild(tubeEl);
+    tubeRefs.push(ref);
+  }
+  updateVisuals();
+}
+
+function updateVisuals() {
+  for (var i = 0; i < state.tubes.length; i++) {
+    var tube = state.tubes[i];
+    var ref = tubeRefs[i];
+
+    while (ref.orbs.length > tube.length) {
+      var removed = ref.orbs.pop();
+      removed.el.remove();
+    }
+    while (ref.orbs.length < tube.length) {
+      var orb = document.createElement('div');
+      orb.className = 'orb';
+      var newSlot = ref.orbs.length;
+      orb.style.setProperty('--slot', newSlot);
+      orb.style.setProperty('--orb-color', 'var(--' + tube[newSlot] + ')');
+      ref.el.appendChild(orb);
+      ref.orbs.push({ el: orb, color: tube[newSlot], slot: newSlot });
+    }
+
+    for (var s = 0; s < tube.length; s++) {
+      var o = ref.orbs[s];
+      if (o.color !== tube[s]) {
+        o.color = tube[s];
+        o.el.style.setProperty('--orb-color', 'var(--' + tube[s] + ')');
+      }
+      if (o.slot !== s) {
+        o.slot = s;
+        o.el.style.setProperty('--slot', s);
+      }
+      var isTopOfSelected = (state.selected === i) && (s === tube.length - 1);
+      if (isTopOfSelected) o.el.classList.add('lifted');
+      else o.el.classList.remove('lifted');
+    }
+
+    if (state.selected === i) ref.el.classList.add('selected');
+    else ref.el.classList.remove('selected');
+
+    if (isTubeSolved(tube)) ref.check.classList.add('show');
+    else ref.check.classList.remove('show');
+  }
+
+  lvlNumEl.textContent = state.level;
+  moveCountEl.textContent = state.moves;
+}
+
+function shake(el) {
+  el.classList.remove('shake');
+  void el.offsetWidth;
+  el.classList.add('shake');
+  setTimeout(function(){ el.classList.remove('shake'); }, 350);
+}
+
+function onTubeClick(e) {
+  if (state.busy) return;
+  ensureAudio();
+  var idx = +e.currentTarget.dataset.idx;
+  var tube = state.tubes[idx];
+
+  if (state.selected === -1) {
+    if (tube.length === 0 || isTubeSolved(tube)) {
+      shake(e.currentTarget);
+      return;
+    }
+    state.selected = idx;
+    soundLift();
+    vibrate(8);
+    updateVisuals();
+    return;
+  }
+
+  if (state.selected === idx) {
+    state.selected = -1;
+    updateVisuals();
+    return;
+  }
+
+  var fromTube = state.tubes[state.selected];
+  var fromColor = fromTube[fromTube.length - 1];
+  var canDrop = tube.length < SLOT_CAP && (tube.length === 0 || tube[tube.length - 1] === fromColor);
+  if (!canDrop) {
+    shake(e.currentTarget);
+    soundError();
+    vibrate(20);
+    return;
+  }
+
+  // Count how many will pour
+  var fromIdx = state.selected;
+  var willPour = 0;
+  var checkLen = fromTube.length;
+  var destLen = tube.length;
+  while (
+    checkLen > 0 &&
+    fromTube[checkLen - 1] === fromColor &&
+    destLen < SLOT_CAP
+  ) {
+    checkLen--;
+    destLen++;
+    willPour++;
+  }
+
+  state.history.push({ from: fromIdx, to: idx, color: fromColor, count: willPour });
+  if (state.history.length > 50) state.history.shift();
+  state.moves++;
+  state.selected = -1;
+  state.busy = true;
+
+  // Staggered pour: move orbs one at a time with a small delay between each
+  var STAGGER = 90; // ms between each orb
+  pourOrbs(fromIdx, idx, fromColor, willPour, STAGGER, function() {
+    state.busy = false;
+    if (isTubeSolved(state.tubes[idx])) {
+      celebrateTube(idx);
+      soundSolved();
+      vibrate([10, 40, 15]);
+    }
+    if (isAllSolved(state.tubes)) winLevel();
+  });
+}
+
+function pourOrbs(fromIdx, toIdx, color, count, stagger, done) {
+  var i = 0;
+  function pourOne() {
+    if (i >= count) { done && done(); return; }
+    // Move one orb in state
+    if (state.tubes[fromIdx].length > 0 &&
+        state.tubes[fromIdx][state.tubes[fromIdx].length - 1] === color) {
+      state.tubes[toIdx].push(state.tubes[fromIdx].pop());
+    }
+    updateVisuals();
+
+    // Trigger landing animation on the just-added orb
+    var destRef = tubeRefs[toIdx];
+    var landedOrb = destRef.orbs[destRef.orbs.length - 1];
+    if (landedOrb && landedOrb.el) {
+      // Wait for the position transition to complete before squashing
+      setTimeout(function() {
+        landedOrb.el.classList.remove('landing');
+        void landedOrb.el.offsetWidth; // reflow to restart
+        landedOrb.el.classList.add('landing');
+        setTimeout(function() {
+          landedOrb.el.classList.remove('landing');
+        }, 500);
+      }, 380); // matches orb position-transition duration
+    }
+
+    soundDrop(i);
+    vibrate(8);
+    i++;
+    setTimeout(pourOne, stagger);
+  }
+  pourOne();
+}
+
+function celebrateTube(idx) {
+  var ref = tubeRefs[idx];
+  var el = ref.el;
+
+  // Glow flash on the tube
+  ref.el.classList.remove('solved-flash');
+  void ref.el.offsetWidth;
+  ref.el.classList.add('solved-flash');
+  setTimeout(function() { ref.el.classList.remove('solved-flash'); }, 900);
+
+  // Cheer wave: each orb hops in sequence from bottom to top
+  ref.orbs.forEach(function(o, i) {
+    setTimeout(function() {
+      o.el.classList.remove('cheer');
+      void o.el.offsetWidth;
+      o.el.classList.add('cheer');
+      setTimeout(function() { o.el.classList.remove('cheer'); }, 600);
+    }, i * 70);
+  });
+
+  // Particle burst at top of tube
+  var rect = el.getBoundingClientRect();
+  var cx = rect.left + rect.width / 2;
+  var cy = rect.top + 8;
+  var palette = ['var(--c0)', 'var(--c2)', 'var(--c4)', 'var(--c1)', 'var(--c3)'];
+  for (var i = 0; i < 14; i++) {
+    var p = document.createElement('div');
+    p.className = 'particle';
+    p.style.background = palette[i % palette.length];
+    p.style.left = cx + 'px';
+    p.style.top = cy + 'px';
+    var angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.5;
+    var dist = 45 + Math.random() * 35;
+    p.style.setProperty('--dx', (Math.cos(angle) * dist) + 'px');
+    p.style.setProperty('--dy', (Math.sin(angle) * dist - 25) + 'px');
+    document.body.appendChild(p);
+    (function(node){ setTimeout(function(){ node.remove(); }, 1000); })(p);
+  }
+}
+
+function winLevel() {
+  state.busy = true;
+  soundWin();
+  vibrate([15, 50, 15, 50, 30]);
+  setTimeout(function() {
+    document.getElementById('overlay').classList.add('show');
+  }, 500);
+}
+
+function loadLevel(lvl) {
+  state.level = lvl;
+  state.tubes = generateLevel(lvl);
+  state.selected = -1;
+  state.moves = 0;
+  state.history = [];
+  state.busy = false;
+  try { localStorage.setItem('orbology_level', String(lvl)); } catch(_){}
+  buildBoard();
+}
+
+document.getElementById('undoBtn').addEventListener('click', function() {
+  if (state.busy) return;
+  ensureAudio();
+  if (state.history.length === 0) return;
+  var last = state.history.pop();
+  for (var i = 0; i < last.count; i++) {
+    if (state.tubes[last.to].length > 0 && state.tubes[last.to][state.tubes[last.to].length-1] === last.color) {
+      state.tubes[last.from].push(state.tubes[last.to].pop());
+    }
+  }
+  state.selected = -1;
+  state.moves = Math.max(0, state.moves - 1);
+  tone(440, 0.08, 'sine', 0.05);
+  vibrate(8);
+  updateVisuals();
+});
+
+(function() {
+  var resetBtn = document.getElementById('resetBtn');
+  var pressTimer = null;
+  var armed = false;        // long-press completed; release will restart
+  var triggered = false;    // restart actually happened (suppress short-press)
+  var LONG_PRESS_MS = 900;
+
+  function startPress() {
+    if (state.busy) return;
+    armed = false;
+    triggered = false;
+    resetBtn.classList.add('pressing');
+    pressTimer = setTimeout(function() {
+      armed = true;
+      resetBtn.classList.remove('pressing');
+      resetBtn.classList.add('armed');
+      // little buzz + tone to signal "ready, release to restart"
+      vibrate(30);
+      tone(660, 0.08, 'sine', 0.06);
+    }, LONG_PRESS_MS);
+  }
+
+  function endPress() {
+    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+
+    if (armed) {
+      // Long-press completed — do the restart
+      armed = false;
+      triggered = true;
+      resetBtn.classList.remove('armed');
+      ensureAudio();
+      try { localStorage.removeItem('orbology_level'); } catch(_){}
+      loadLevel(1);
+      vibrate([15, 40, 15]);
+      tone(523, 0.12, 'sine', 0.07);
+      setTimeout(function(){ tone(659, 0.12, 'sine', 0.06); }, 80);
+      setTimeout(function(){ tone(784, 0.15, 'sine', 0.06); }, 160);
+    } else {
+      // Released too early — short tap = reset current level
+      resetBtn.classList.remove('pressing');
+      resetBtn.classList.remove('armed');
+      if (!triggered && !state.busy) {
+        ensureAudio();
+        loadLevel(state.level);
+        tone(330, 0.1, 'sine', 0.05);
+      }
+    }
+  }
+
+  function cancelPress() {
+    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    armed = false;
+    resetBtn.classList.remove('pressing');
+    resetBtn.classList.remove('armed');
+  }
+
+  // Touch
+  resetBtn.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    startPress();
+  });
+  resetBtn.addEventListener('touchend', function(e) {
+    e.preventDefault();
+    endPress();
+  });
+  resetBtn.addEventListener('touchcancel', cancelPress);
+
+  // Mouse (desktop)
+  resetBtn.addEventListener('mousedown', startPress);
+  resetBtn.addEventListener('mouseup', endPress);
+  resetBtn.addEventListener('mouseleave', cancelPress);
+
+  // Block synthetic clicks (prevents double-fire on touch devices)
+  resetBtn.addEventListener('click', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+})();
+
+document.getElementById('nextBtn').addEventListener('click', function() {
+  ensureAudio();
+  document.getElementById('overlay').classList.remove('show');
+  loadLevel(state.level + 1);
+});
+
+document.getElementById('startBtn').addEventListener('click', function() {
+  ensureAudio();
+  var intro = document.getElementById('intro');
+  intro.classList.add('hide');
+  setTimeout(function(){ intro.style.display = 'none'; }, 450);
+});
+
+var savedLevel = 1;
+try {
+  var s = localStorage.getItem('orbology_level');
+  if (s) savedLevel = Math.max(1, parseInt(s, 10) || 1);
+} catch(_){}
+loadLevel(savedLevel);
+
+document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+// Audio must be initialized synchronously inside a real user-gesture event.
+// In sandboxed iframes (e.g. artifact previews) this is required; otherwise
+// the AudioContext stays "suspended" forever. We attach unlocking handlers
+// at capture phase so they fire before anything else.
+function unlockAudio() {
+  if (!audioCtx) {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    } catch(_) {}
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    try { audioCtx.resume(); } catch(_){}
+  }
+  // Play a near-silent blip to fully prime the pipeline
+  if (audioCtx) {
+    try {
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      g.gain.value = 0.0001;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.01);
+    } catch(_){}
+  }
+}
+['touchstart','touchend','mousedown','click','keydown'].forEach(function(ev) {
+  document.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+});
+
+})();
+</script>
+</body>
+</html>
